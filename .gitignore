@@ -1,0 +1,4 @@
+.env
+
+# Dependencias
+node_modules/
