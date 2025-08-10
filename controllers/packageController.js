@@ -77,7 +77,7 @@ exports.updatePackageStatus = async (req, res) => {
   const { id } = req.params;
   const { status } = req.body;
 
-  const validStatuses = ['pendiente', 'en transito', 'entregado'];
+  const validStatuses = ['Pendiente', 'En transito', 'Entregado', 'Regresado'];
   if (!validStatuses.includes(status)) {
     return res.status(400).json({ msg: 'Estado no válido' });
   }

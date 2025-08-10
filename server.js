@@ -1,14 +1,14 @@
-require('dotenv').config(); 
+require('dotenv').config();
 const express = require('express');
 const http = require('http');
 const cors = require('cors');
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
-const { connectToMongo } = require('./utils/mongo'); 
-
+const { connectToMongo, getDb } = require('./utils/mongo');
+const { ObjectId } = require('mongodb');
 const authRoutes = require('./routes/authRoutes');
 const packageRoutes = require('./routes/packageRoutes');
-const locationRoutes = require('./routes/locationRoutes');
+const userRoutes = require('./routes/userRoutes');
 
 const app = express();
 const server = http.createServer(app);
@@ -26,44 +26,81 @@ app.use((req, res, next) => {
 app.use(cors());
 app.use(express.json());
 
+app.use('/api', userRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/packages', packageRoutes);
-app.use('/api/location', locationRoutes);
 
-// Sockets
 const connectedUsers = {};
+
+async function saveLocationToDB(userId, coords, timestamp) {
+  try {
+    const db = getDb();
+    await db.collection('locations').insertOne({
+      userId: new ObjectId(userId),
+      coords,
+      timestamp
+    });
+    console.log(`Ubicación guardada para userId ${userId}`);
+  } catch (err) {
+    console.error('Error al guardar ubicación en DB:', err);
+  }
+}
 
 io.on('connection', (socket) => {
   console.log('Cliente conectado:', socket.id);
 
-  socket.on('join', ({ token }) => {
-    try {
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      const { _id, role } = decoded;
+  socket.on('join', ({ userId, role }) => {
+    console.log(`Join recibido: userId=${userId}, role=${role}`);
+    connectedUsers[userId] = socket.id;
+    socket.userId = userId;
+    socket.role = role;
 
-      connectedUsers[_id] = socket.id;
-      socket.userId = _id;
-      socket.role = role;
+    socket.join(`user-${userId}`);
+    console.log(`Usuario ${userId} unido al room user-${userId}`);
 
-      if (role === 'admin') {
-        socket.join('admins');
-      } else if (role === 'delivery') {
-        socket.join(`delivery-${_id}`);
+  if (role === 'admin') {
+    socket.join('admins');
+    console.log(`🧍 Admin ${userId} conectado`);
+    Object.keys(connectedUsers).forEach((connectedUserId) => {
+      const connectedSocket = io.sockets.sockets.get(connectedUsers[connectedUserId]);
+      if (connectedSocket && connectedSocket.role === 'delivery') {
+        io.to('admins').emit('statusUpdate', { userId: connectedUserId, status: 'working' });
+        console.log(`Emitido estado inicial para Delivery ${connectedUserId}: working`);
       }
-
-      console.log(`🧍 Usuario ${_id} (${role}) conectado`);
-    } catch (err) {
-      console.log('⚠️ Token inválido');
-      socket.disconnect();
-    }
-  });
+    });
+  } else if (role === 'delivery') {
+    console.log(`🧍 Delivery ${userId} conectado`);
+    io.to('admins').emit('statusUpdate', { userId, status: 'working' });
+    console.log(`Emitido statusUpdate para ${userId}: working`);
+  }
+});
 
   socket.on('locationUpdate', ({ userId, coords }) => {
-    io.to('admins').emit('locationUpdate', { userId, coords });
+    const timestamp = new Date();
+    console.log(`Ubicación recibida de ${userId}:`, coords);
+    io.to('admins').emit('locationUpdate', { userId, coords, timestamp });
+    console.log(`Emitido locationUpdate para ${userId}:`, coords);
+    saveLocationToDB(userId, coords, timestamp);
   });
 
+  socket.on('packageUpdate', ({ packageId, newStatus }) => {
+    console.log(`Actualización de paquete recibida: ID=${packageId}, status=${newStatus}`);
+    io.to('admins').emit('packageUpdate', { packageId, newStatus });
+  });
+
+
+socket.on('newPackageAssigned', ({ deliveryId, packageData }) => {
+  console.log(`Nuevo paquete asignado recibido para Delivery ${deliveryId}:`, packageData);
+  io.to(`user-${deliveryId}`).emit('newPackageAssigned', { packageData });
+  console.log(`Emitido newPackageAssigned a user-${deliveryId}`);
+});
+
   socket.on('disconnect', () => {
-    console.log(' Cliente desconectado:', socket.id);
+    console.log('Cliente desconectado:', socket.id);
+    if (socket.userId && socket.role === 'delivery') {
+      io.to('admins').emit('statusUpdate', { userId: socket.userId, status: 'off' });
+      console.log(`Emitido statusUpdate para ${socket.userId}: off`);
+    }
     if (socket.userId) delete connectedUsers[socket.userId];
   });
 });
@@ -72,8 +109,8 @@ const PORT = process.env.PORT || 4000;
 
 connectToMongo().then(() => {
   server.listen(PORT, () => {
-    console.log(` Servidor corriendo en http://localhost:${PORT}`);
+    console.log(`Servidor corriendo en http://localhost:${PORT}`);
   });
 }).catch((err) => {
-  console.error(' No se pudo iniciar el servidor por error en MongoDB:', err);
+  console.error('No se pudo iniciar el servidor por error en MongoDB:', err);
 });
