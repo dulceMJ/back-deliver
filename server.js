@@ -4,7 +4,7 @@ require('dotenv').config();
 const http = require('http');
 
 const app = require('./src/app');
-const { connectToMongo } = require('./utils/mongo');
+const { connectToMongo } = require('./src/database/mongodb/mongo.connection');
 const {
   initializeSocketServer
 } = require('./src/sockets/socket.server');
@@ -16,6 +16,9 @@ const server = http.createServer(app);
 
 // Inicializar Socket.IO
 const io = initializeSocketServer(server);
+
+// Compartir Socket.IO con los controladores de Express
+app.set('io', io);
 
 // Iniciar aplicación
 const startServer = async () => {

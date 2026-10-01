@@ -5,8 +5,9 @@ const cors = require('cors');
 // Rutas
 const authRoutes = require('./modules/auth/auth.routes');
 const userRoutes = require('./modules/users/user.routes');
-const packageRoutes = require('../routes/packageRoutes');
-
+const packageRoutes = require('./modules/packages/package.routes');
+const errorMiddleware = require('./middleware/errorMiddleware');
+const notFoundMiddleware = require('./middleware/notFoundMiddleware');
 const app = express();
 
 // Middlewares globales
@@ -26,4 +27,9 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// Manejo de rutas inexistentes
+app.use(notFoundMiddleware);
+
+// Manejo global de errores
+app.use(errorMiddleware);
 module.exports = app;

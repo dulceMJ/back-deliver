@@ -1,0 +1,30 @@
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id       String @id @db.VarChar(24)
+  username String @unique
+  password String
+  role     String
+
+  packages Package[] @relation("AssignedPackages")
+}
+
+
+model Package {
+  id            String   @id @db.VarChar(24)
+  recipientName String
+  address       String
+  assignedTo    String   @db.VarChar(24)
+  status        String
+  createdAt     DateTime
+
+  delivery User @relation("AssignedPackages", fields: [assignedTo], references: [id])
+}
+

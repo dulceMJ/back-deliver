@@ -1,69 +1,86 @@
 
 const { ObjectId } = require('mongodb');
-const { getDb } = require('../../../utils/mongo');
+const prisma = require('../../database/postgresql/prisma.connection');
+
+const formatPackage = (pkg) => ({
+  _id: pkg.id,
+  recipientName: pkg.recipientName,
+  address: pkg.address,
+  assignedTo: pkg.assignedTo,
+  status: pkg.status,
+  createdAt: pkg.createdAt,
+  ...(pkg.delivery && {
+    assignedUsername: pkg.delivery.username,
+    assignedRole: pkg.delivery.role
+  })
+});
 
 const create = async (packageData) => {
-  const db = getDb();
+  const result = await prisma.package.create({
+    data: {
+      id: new ObjectId().toString(),
+      recipientName: packageData.recipientName,
+      address: packageData.address,
+      assignedTo: String(packageData.assignedTo),
+      status: packageData.status,
+      createdAt: packageData.createdAt
+    },
+    include: {
+      delivery: {
+        select: {
+          username: true,
+          role: true
+        }
+      }
+    }
+  });
 
-  const result = await db.collection('packages').insertOne(packageData);
-
-  return {
-    ...packageData,
-    _id: result.insertedId
-  };
+  return formatPackage(result);
 };
 
 const findAll = async () => {
-  const db = getDb();
-
-  return await db.collection('packages').aggregate([
-    {
-      $lookup: {
-        from: 'users',
-        localField: 'assignedTo',
-        foreignField: '_id',
-        as: 'assignedToUser'
+  const packages = await prisma.package.findMany({
+    include: {
+      delivery: {
+        select: {
+          username: true,
+          role: true
+        }
       }
     },
-    {
-      $unwind: '$assignedToUser'
-    },
-    {
-      $project: {
-        recipientName: 1,
-        address: 1,
-        status: 1,
-        createdAt: 1,
-        assignedTo: '$assignedToUser._id',
-        assignedUsername: '$assignedToUser.username',
-        assignedRole: '$assignedToUser.role'
-      }
+    orderBy: {
+      createdAt: 'desc'
     }
-  ]).toArray();
+  });
+
+  return packages.map(formatPackage);
 };
 
 const findByDelivery = async (deliveryId) => {
-  const db = getDb();
+  const packages = await prisma.package.findMany({
+    where: {
+      assignedTo: deliveryId
+    }
+  });
 
-  return await db.collection('packages')
-    .find({ assignedTo: new ObjectId(deliveryId) })
-    .toArray();
+  return packages.map(formatPackage);
 };
 
 const findById = async (id) => {
-  const db = getDb();
+  const pkg = await prisma.package.findUnique({
+    where: { id }
+  });
 
-  return await db.collection('packages')
-    .findOne({ _id: new ObjectId(id) });
+  return pkg ? formatPackage(pkg) : null;
 };
 
 const updateStatus = async (id, status) => {
-  const db = getDb();
+  const pkg = await prisma.package.update({
+    where: { id },
+    data: { status }
+  });
 
-  return await db.collection('packages').updateOne(
-    { _id: new ObjectId(id) },
-    { $set: { status } }
-  );
+  return formatPackage(pkg);
 };
 
 module.exports = {

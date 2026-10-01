@@ -1,6 +1,6 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const authRepository = require('./auth.repository');
+const authRepository = require('./auth.postgres.repository');
 
 const login = async (username, password) => {
   if (!username || !password) {
@@ -30,7 +30,7 @@ const login = async (username, password) => {
   }
 
   const payload = {
-    _id: user._id,
+    _id: user.id,
     username: user.username,
     role: user.role
   };

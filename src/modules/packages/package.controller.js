@@ -1,71 +1,60 @@
 
 const packageService = require('./package.service');
 
-exports.createPackage = async (req, res) => {
-  try {
-    const newPackage = await packageService.createPackage(req.body);
+const createPackage = async (req, res) => {
+  const packageData = await packageService.createPackage(req.body);
 
-    return res.status(201).json({
-      msg: 'Paquete creado y asignado correctamente',
-      package: newPackage
-    });
-  } catch (error) {
-    console.error('Error creando paquete:', error);
+  const io = req.app.get('io');
+  const deliveryId = String(packageData.assignedTo);
 
-    return res.status(error.statusCode || 500).json({
-      msg: error.statusCode ? error.message : 'Error al crear paquete'
-    });
-  }
+  io.to(`user-${deliveryId}`).emit('newPackageAssigned', {
+    packageData
+  });
+
+  return res.status(201).json({
+    msg: 'Paquete creado y asignado correctamente',
+    package: packageData
+  });
 };
 
-exports.getAllPackages = async (req, res) => {
-  try {
-    const packages = await packageService.getAllPackages();
+const getAllPackages = async (req, res) => {
+  const packages = await packageService.getAllPackages();
 
-    return res.json(packages);
-  } catch (error) {
-    console.error('Error al obtener paquetes:', error);
-
-    return res.status(500).json({
-      msg: 'Error al obtener paquetes'
-    });
-  }
+  return res.json(packages);
 };
 
-exports.getMyPackages = async (req, res) => {
-  try {
-    const packages = await packageService.getMyPackages(req.user._id);
+const getMyPackages = async (req, res) => {
+  const packages = await packageService.getMyPackages(req.user._id);
 
-    return res.json(packages);
-  } catch (error) {
-    console.error('Error al obtener paquetes del delivery:', error);
-
-    return res.status(500).json({
-      msg: 'Error al obtener tus paquetes'
-    });
-  }
+  return res.json(packages);
 };
 
-exports.updatePackageStatus = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { status } = req.body;
+const updatePackageStatus = async (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body;
 
-    const updatedPackage = await packageService.updatePackageStatus(
-      id,
-      status,
-      req.user._id
-    );
+  const updatedPackage = await packageService.updatePackageStatus(
+    id,
+    status,
+    req.user._id
+  );
 
-    return res.json({
-      msg: 'Estado actualizado',
-      paquete: updatedPackage
-    });
-  } catch (error) {
-    console.error('Error actualizando estado:', error);
+  const io = req.app.get('io');
 
-    return res.status(error.statusCode || 500).json({
-      msg: error.statusCode ? error.message : 'Error al actualizar estado'
-    });
-  }
+  io.to('admins').emit('packageUpdate', {
+    packageId: id,
+    newStatus: status
+  });
+
+  return res.json({
+    msg: 'Estado actualizado',
+    paquete: updatedPackage
+  });
+};
+
+module.exports = {
+  createPackage,
+  getAllPackages,
+  getMyPackages,
+  updatePackageStatus
 };
