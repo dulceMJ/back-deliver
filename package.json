@@ -1,13 +1,15 @@
+
 {
   "name": "back-deliver",
   "version": "1.0.0",
   "main": "server.js",
   "scripts": {
-  "start": "node server.js",
-  "dev": "node --watch server.js",
-  "migrate:users": "node scripts/migrate-users.js",
-  "postinstall": "prisma generate"
-},
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test",
+    "migrate:users": "node scripts/migrate-users.js",
+    "postinstall": "prisma generate"
+  },
   "keywords": [],
   "author": "",
   "license": "ISC",

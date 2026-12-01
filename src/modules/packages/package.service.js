@@ -49,7 +49,7 @@ const createPackage = async (data) => {
     recipientName,
     address,
     assignedTo: new ObjectId(assignedTo),
-    status: 'pendiente',
+    status: 'Pendiente',
     createdAt: new Date()
   };
 
