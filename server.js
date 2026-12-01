@@ -1,4 +1,44 @@
+
 require('dotenv').config();
+
+const http = require('http');
+
+const app = require('./src/app');
+const { connectToMongo } = require('./utils/mongo');
+const {
+  initializeSocketServer
+} = require('./src/sockets/socket.server');
+
+const PORT = process.env.PORT || 4000;
+
+// Crear servidor HTTP
+const server = http.createServer(app);
+
+// Inicializar Socket.IO
+const io = initializeSocketServer(server);
+
+// Iniciar aplicación
+const startServer = async () => {
+  try {
+    await connectToMongo();
+
+    server.listen(PORT, () => {
+      console.log(`Servidor corriendo en http://localhost:${PORT}`);
+    });
+
+  } catch (error) {
+    console.error(
+      'No se pudo iniciar el servidor por error en MongoDB:',
+      error
+    );
+
+    process.exit(1);
+  }
+};
+
+startServer();
+
+/*require('dotenv').config();
 const express = require('express');
 const http = require('http');
 const cors = require('cors');
@@ -60,7 +100,7 @@ io.on('connection', (socket) => {
 
   if (role === 'admin') {
     socket.join('admins');
-    console.log(`🧍 Admin ${userId} conectado`);
+    console.log(` admin ${userId} conectado`);
     Object.keys(connectedUsers).forEach((connectedUserId) => {
       const connectedSocket = io.sockets.sockets.get(connectedUsers[connectedUserId]);
       if (connectedSocket && connectedSocket.role === 'delivery') {
@@ -69,7 +109,7 @@ io.on('connection', (socket) => {
       }
     });
   } else if (role === 'delivery') {
-    console.log(`🧍 Delivery ${userId} conectado`);
+    console.log(`delivery ${userId} conectado`);
     io.to('admins').emit('statusUpdate', { userId, status: 'working' });
     console.log(`Emitido statusUpdate para ${userId}: working`);
   }
@@ -113,4 +153,4 @@ connectToMongo().then(() => {
   });
 }).catch((err) => {
   console.error('No se pudo iniciar el servidor por error en MongoDB:', err);
-});
+});*/
