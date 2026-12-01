@@ -94,48 +94,6 @@ const registerSocketEvents = (io) => {
     });
 });
 
-    // Notificar cambios de estado de paquetes
-    /*socket.on('packageUpdate', ({ packageId, newStatus }) => {
-      if (!['admin', 'delivery'].includes(socket.role)) {
-        return socket.emit('socketError', {
-          message: 'No tienes permiso para actualizar paquetes'
-        });
-      }
-
-      console.log(
-        `Actualización de paquete recibida: ID=${packageId}, status=${newStatus}`
-      );
-
-      io.to('admins').emit('packageUpdate', {
-        packageId,
-        newStatus
-      });
-    });
-
-    // Notificar asignación de paquetes: solo administradores
-    socket.on('newPackageAssigned', ({ deliveryId, packageData }) => {
-      if (socket.role !== 'admin') {
-        return socket.emit('socketError', {
-          message: 'Solo un administrador puede asignar paquetes'
-        });
-      }
-
-      if (!ObjectId.isValid(deliveryId)) {
-        return socket.emit('socketError', {
-          message: 'El identificador del repartidor no es válido'
-        });
-      }
-
-      console.log(
-        `Nuevo paquete asignado para Delivery ${deliveryId}:`,
-        packageData
-      );
-
-      io.to(`user-${deliveryId}`).emit('newPackageAssigned', {
-        packageData
-      });
-    });*/
-
     // Desconexión
     socket.on('disconnect', () => {
       console.log('Cliente desconectado:', socket.id);
